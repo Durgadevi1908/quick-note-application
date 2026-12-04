@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quick Note Application</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <main class="container">
+        <h1>📝 Quick Notes</h1>
+        <p class="subtitle">Write and save your notes easily!</p>
+
+        <textarea id="noteInput" placeholder="Write your note here..."></textarea>
+        <button id="saveButton" onclick="saveNote()">Save Note</button>
+
+        <h2>My Saved Notes</h2>
+        <div id="notesList" aria-live="polite"></div>
+    </main>
+
+    <script>
+        async function saveNote() {
+            const input = document.getElementById("noteInput");
+            const content = input.value.trim();
+
+            if (!content) {
+                alert("Please write a note!");
+                return;
+            }
+
+            try {
+                const response = await fetch("/notes", {
+                    method: "POST",
+                    headers: {"Content-Type": "application/json"},
+                    body: JSON.stringify({content})
+                });
+                const result = await response.json();
+
+                if (!response.ok) {
+                    alert(result.error || "Could not save note.");
+                    return;
+                }
+
+                input.value = "";
+                await loadNotes();
+            } catch (error) {
+                alert("Unable to connect to the server. Please try again.");
+            }
+        }
+
+        async function loadNotes() {
+            const list = document.getElementById("notesList");
+            try {
+                const response = await fetch("/notes");
+                if (!response.ok) throw new Error("Failed to load notes");
+
+                const notes = await response.json();
+                list.replaceChildren();
+
+                if (notes.length === 0) {
+                    const empty = document.createElement("p");
+                    empty.className = "empty";
+                    empty.textContent = "No notes yet. Write your first note above!";
+                    list.appendChild(empty);
+                    return;
+                }
+
+                notes.forEach(note => {
+                    const card = document.createElement("div");
+                    card.className = "note";
+                    card.textContent = note.content;
+                    list.appendChild(card);
+                });
+            } catch (error) {
+                list.textContent = "Could not load notes. Please refresh the page.";
+            }
+        }
+
+        loadNotes();
+    </script>
+</body>
+</html>
